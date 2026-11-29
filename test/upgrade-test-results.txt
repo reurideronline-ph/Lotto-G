@@ -1,0 +1,138 @@
+ok  - existing install: 4 games, 561 draws
+[
+  'Lotto 6/42: seeded 141 draws',
+  'Lotto 6/42: default weights',
+  'Lotto 6/42: 121 backtest rows + next projection for 2026-12-01'
+]
+ok  - setup adds 141 6/42 draws (702 + header)
+ok  - Algo row added for 6/42
+ok  - 6/42 projections added; existing games untouched
+pending: [["645","2026-11-27",[3,43,23,17,19,33]],["649","2026-11-29",[26,44,5,40,20,6]],["655","2026-11-28",[23,50,54,51,5,55]],["658","2026-11-27",[43,58,53,12,14,57]],["642","2026-12-01",[41,12,3,13,42,2]]]
+ok  - 645 seeded next pick matches independent Python calc (2026-11-27)
+ok  - 649 seeded next pick matches independent Python calc (2026-11-29)
+ok  - 655 seeded next pick matches independent Python calc (2026-11-28)
+ok  - 658 seeded next pick matches independent Python calc (2026-11-27)
+ok  - 642 seeded next pick matches independent Python calc (2026-12-01)
+ok  - 6/42 next draw = Tue Dec 1 (Tue/Thu/Sat schedule)
+ok  - next draw dates follow schedule
+ok  - setup is idempotent
+ok  - PCSO parser reads 6/58 row
+ok  - history parser handles 12-digit and spaced numbers
+ok  - history parser layout variant 1
+ok  - history parser layout variant 2
+ok  - history parser layout variant 3
+ok  - PCSO parser: Lotto 6/42 row only (not 6/45)
+{
+ "ok": true,
+ "ranAt": "2026-11-30 06:15:37",
+ "results": [
+  {
+   "game": "658",
+   "newDraws": [
+    "2026-11-27"
+   ],
+   "sources": [
+    "pcso.gov.ph: 1 row(s)",
+    "lottoresulta.com: 2 row(s)"
+   ],
+   "evaluated": [
+    {
+     "forDate": "2026-11-27",
+     "actual": [
+      43,
+      12,
+      7,
+      58,
+      30,
+      1
+     ],
+     "picks": [
+      43,
+      58,
+      53,
+      12,
+      14,
+      57
+     ],
+     "matched": 3
+    }
+   ],
+   "projection": {
+    "next": "2026-11-29",
+    "picks": [
+     14,
+     51,
+     34,
+     1,
+     54,
+     18
+    ],
+    "algoPicks": [
+     14,
+     51,
+     34,
+     1,
+     54,
+     18
+    ],
+    "source": "MUSE"
+   }
+  }
+ ]
+}
+ok  - 6/58 new draw stored
+ok  - pending 6/58 projection scored: 43,12,58 hit → 3/6
+ok  - Muse projection for next 6/58 draw (Sun Nov 29)
+ok  - Meta Model API request shape (endpoint, model, developer role, reasoning_effort, max_completion_tokens, Bearer)
+ok  - Muse context has grid search + live track record
+ok  - Muse weights normalised & saved
+ok  - MatchPct = 50% stored on projection row
+ok  - 6/45 new draw taken from official PCSO page
+ok  - 6/45 projection [3,43,23,17,19,33] vs 03-17-40-41-42-44 → 2/6, got 2
+ok  - Muse-extracted rows not found in page text are rejected
+ok  - invalid Muse picks (duplicate) fall back to algorithm top-6
+ok  - 6/49 with no new draws: no re-analysis
+ok  - forced re-analysis replaces pending 6/49 projection
+ok  - only one pending 6/49 projection
+ok  - Muse error → algorithm projection, pipeline continues
+ok  - dashboard returns 5 games incl. 6/42
+ok  - dashboard has % matched + track record
+ok  - dashboard next projection
+ok  - POST without valid token rejected
+
+Backtest avg % matched: 642 13.78% vs random 14.29% | 645 16.39% vs random 13.33% | 649 13.09% vs random 12.24% | 655 11.25% vs random 10.91% | 658 11.39% vs random 10.34%
+ok  - ensemble normalized and recent observations weighted more
+ok  - AI cannot override fixed ensemble picks
+Retrospective last 20% comparison (mock data environment):
+[
+  {
+    "game": "642",
+    "baseline": 0.8571428571428571,
+    "legacy": 0.7241379310344828,
+    "ensemble": 0.6551724137931034
+  },
+  {
+    "game": "645",
+    "baseline": 0.8,
+    "legacy": 0.9310344827586207,
+    "ensemble": 0.6551724137931034
+  },
+  {
+    "game": "649",
+    "baseline": 0.7346938775510204,
+    "legacy": 0.6896551724137931,
+    "ensemble": 0.896551724137931
+  },
+  {
+    "game": "655",
+    "baseline": 0.6545454545454545,
+    "legacy": 0.6071428571428571,
+    "ensemble": 0.9285714285714286
+  },
+  {
+    "game": "658",
+    "baseline": 0.6206896551724138,
+    "legacy": 0.7931034482758621,
+    "ensemble": 0.7241379310344828
+  }
+]
