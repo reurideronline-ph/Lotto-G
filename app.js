@@ -119,11 +119,13 @@
         balls(n.picks, { big: true, pick: true }) +
         (n.algoPicks && n.algoPicks.join() !== n.picks.join()
           ? '<div class="row"><span class="label">Algorithm top-6</span>' + balls(n.algoPicks, { mini: true }) + '</div>' : '') +
+        lagNextHtml(g.nextLag, st.randomMatchPct) +
         '<div class="row"><span class="label">Weights</span><span class="chips">' +
-        (n.weights && n.weights.mode === 'ensemble-v2' ? '<span class="chip">Experimental ensemble · decay 0.95</span>' : n.weights ? '<span class="chip">freq<em>' + Math.round(n.weights.wFrequency * 100) + '%</em></span>' +
+        (n.weights ? '<span class="chip">freq<em>' + Math.round(n.weights.wFrequency * 100) + '%</em></span>' +
           '<span class="chip">overdue<em>' + Math.round(n.weights.wOverdue * 100) + '%</em></span>' +
           '<span class="chip">recent<em>' + Math.round(n.weights.wRecent * 100) + '%</em></span>' +
-          '<span class="chip">window<em>' + n.weights.window + '</em></span><span class="chip">cap<em>' + n.weights.cap + '×</em></span>' : '') +
+          '<span class="chip">window<em>' + n.weights.window + '</em></span><span class="chip">cap<em>' + n.weights.cap + '×</em></span>' +
+          (n.weights.excludeLast ? '<span class="chip">skips last<em>' + n.weights.excludeLast + ' draw' + (n.weights.excludeLast > 1 ? 's' : '') + '</em></span>' : '') : '') +
         '</span></div>' +
         (n.rationale ? '<div class="rationale">' + esc(n.rationale) + '</div>' : '') +
         (n.confidence ? '<div class="confidence">' + esc(n.confidence) + '</div>' : '') +
@@ -143,6 +145,7 @@
         '<div class="row"><span class="label">Actual</span>' + balls(le.actual, { pick: true }) + '</div>' +
         (le.algoMatchPct != null && le.source === 'MUSE'
           ? '<div class="legend">Algorithm-only top-6 would have matched ' + le.algoMatched + '/6 (' + pct(le.algoMatchPct) + ')</div>' : '') +
+        lagLastHtml(g.lastLag) +
         '</div>'
         : '<p class="muted">Nothing evaluated yet.</p>') +
       '</section>';
@@ -150,8 +153,9 @@
     // KPIs
     const kpis = '<section class="card span-12"><h2>Track record</h2><div class="kpis">' +
       kpi(pct(st.live.avgMatchPct), 'Live avg % matched (' + st.live.count + ' draws)') +
-      kpi(pct(st.backtest.avgMatchPct), 'Historical backtest % matched (' + st.backtest.count + ' draws)') +
+      kpi(pct(st.backtest.avgMatchPct), 'Backtest avg % matched (' + st.backtest.count + ' draws)') +
       kpi(pct(st.randomMatchPct), 'Random baseline') +
+      kpi(st.lag && st.lag.count ? pct(st.lag.avgMatchPct) : '—', 'Re-used #2–#4 live avg (' + (st.lag ? st.lag.count : 0) + ' picks)') +
       kpi(st.live.twoPlus + st.backtest.twoPlus, 'Draws with 2+ numbers hit') +
       '</div><div class="chart" style="margin-top:16px">' + chart(g.history, st.randomMatchPct) + '</div>' +
       '<div class="legend">Green = live projection with a hit · dark blue = seeded backtest · dashed = random baseline. Last 40 evaluated draws.</div></section>';
@@ -171,9 +175,56 @@
     const side = '<section class="card span-4"><h2>Latest results</h2><table><tbody>' + recent + '</tbody></table>' +
       '<h2 style="margin-top:18px">Hottest (hits)</h2><div class="chips">' + g.hottest.map((x) => '<span class="chip">' + pad(x.n) + '<em>' + x.v + '</em></span>').join('') + '</div>' +
       '<h2 style="margin-top:14px">Most overdue (gap ÷ avg gap)</h2><div class="chips">' + g.mostOverdue.map((x) => '<span class="chip">' + pad(x.n) + '<em>' + x.v + '×</em></span>').join('') + '</div>' +
+      crossHitsHtml(g.crossHits) +
       '<p class="legend" style="margin-top:14px">Settings updated ' + esc(g.settings.updatedAt) + ' by ' + esc(g.settings.updatedBy) + '</p></section>';
 
     $('#app').innerHTML = '<div class="grid">' + nextCard + lastCard + kpis + histCard + side + '</div>';
+    const xt = $('#xhits-toggle');
+    if (xt) xt.addEventListener('click', () => { state.xAll = !state.xAll; render(); });
+  }
+
+  function lagNextHtml(list, rand) {
+    if (!list || !list.length) return '';
+    return '<div class="lagbox"><div class="lag-title">Also projected — re-used from the best past look-backs</div>' +
+      list.map((p) => {
+        const w = p.weights || {};
+        return '<div class="lagrow"><span class="slot">#' + p.slot + '</span>' + balls(p.picks, { mini: true, pick: true }) +
+          '<span class="lagmeta">from <b>' + esc(w.sourceDate || '') + '</b> · ' + esc(w.lag) + ' draws / <b>+' + esc(w.days) + ' days</b>' +
+          ' · past avg <b>' + pct(w.pastMatchPct) + '</b> vs random ' + pct(rand) + '</span></div>';
+      }).join('') + '</div>';
+  }
+
+  function lagLastHtml(list) {
+    if (!list || !list.length) return '';
+    return '<div class="lagbox"><div class="lag-title">Re-used projections for this draw</div>' +
+      list.map((p) => '<div class="lagrow"><span class="slot">#' + p.slot + '</span>' + balls(p.picks, { mini: true, actual: p.actual }) +
+        '<span class="lagmeta"><b class="' + (p.matched ? 'pct-hit' : 'pct-0') + '">' + p.matched + '/6 · ' + pct(p.matchPct) + '</b> · +' +
+        esc((p.weights || {}).days) + ' days</span></div>').join('') + '</div>';
+  }
+
+  function gapText(d) {
+    if (d === 0) return '<span class="gap zero" title="The draw the projection was made for">0</span>';
+    return '<span class="gap ' + (d > 0 ? 'pos' : 'neg') + '" title="' + (d > 0 ? 'Matching draw came after the projected date' : 'Matching draw came before the projected date') + '">' + (d > 0 ? '+' : '−') + Math.abs(d) + '</span>';
+  }
+
+  function crossHitsHtml(x) {
+    if (!x) return '';
+    const head = '<h2 style="margin-top:18px">Projections that hit 4–6 (any date)</h2>' +
+      '<p class="legend">' + x.total + ' match' + (x.total === 1 ? '' : 'es') + ': ' + x.six + '× six · ' + x.five + '× five · ' + x.four + '× four. ' +
+      'Gap = draw date − projected date (days).</p>';
+    if (!x.rows.length) return head + '<p class="muted">No projection has matched 4 or more numbers of any draw yet.</p>';
+    const shown = state.xAll ? x.rows : x.rows.slice(0, 8);
+    const rows = shown.map((r) =>
+      '<tr title="' + esc('Projected ' + r.picks.map(pad).join('-') + ' · matched ' + r.matched.map(pad).join(', ') + ' · ' + r.source) + '">' +
+      '<td class="num"><span class="hits h' + r.hits + '">' + r.hits + '/6</span></td>' +
+      '<td>' + esc(r.projDate) + '</td><td>' + esc(r.drawDate) + '</td>' +
+      '<td class="num">' + gapText(r.gapDays) + '</td></tr>' +
+      '<tr class="sub"><td></td><td colspan="3">' + balls(r.picks, { mini: true, actual: r.matched }) + '</td></tr>').join('');
+    return head + '<table class="xhits"><thead><tr><th>Hits</th><th>Date projected</th><th>Date of draw</th><th>Gap ±</th></tr></thead><tbody>' +
+      rows + '</tbody></table>' +
+      (x.rows.length > 8 ? '<button id="xhits-toggle" class="ghost" style="margin-top:10px;width:100%">' +
+        (state.xAll ? 'Show top 8' : 'Show all ' + x.rows.length) + '</button>' : '') +
+      (x.total > x.rows.length ? '<p class="legend">Listing the top ' + x.rows.length + ' of ' + x.total + ' (most hits, then smallest gap).</p>' : '');
   }
 
   function kpi(v, k) { return '<div class="kpi"><div class="v">' + esc(v) + '</div><div class="k">' + esc(k) + '</div></div>'; }
